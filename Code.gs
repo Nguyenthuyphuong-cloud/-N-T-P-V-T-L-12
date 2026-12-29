@@ -1,7 +1,7 @@
 const SS=()=>SpreadsheetApp.getActive(), sh=n=>SS().getSheetByName(n), rows=n=>sh(n).getDataRange().getValues().slice(1);
 const HEAD={CauHoi:['ma','chuong','bai','muc','dang','json'],HocSinh:['maHS','lop','hoTen','muoi','pinMaHoa','soLanSai','khoaDen'],
 LuotLam:['id','maHS','lop','hoTen','loai','batDau','hanNop','nopLuc','soPhut','diem','trangThai','de','traLoi','ketQua'],CauHinh:['khoa','giaTri']};
-function onOpen(){SpreadsheetApp.getUi().createMenu('Ôn tập').addItem('1. Tạo bảng','taoBang').addItem('2. Nạp câu hỏi','napCauHoi').addItem('3. Tạo PIN','taoPIN').addItem('4. Cài đặt đề thi','moCaiDat').addToUi();}
+function onOpen(){SpreadsheetApp.getUi().createMenu('Ôn tập').addItem('1. Tạo bảng','taoBang').addItem('2. Nạp câu hỏi','napCauHoi').addItem('3. Tạo PIN','taoPIN').addItem('4. Cài đặt đề thi','moCaiDat').addItem('5. Cài đặt đề ôn bài, chương','moCaiDatOn').addToUi();}
 function taoBang(){for(const n in HEAD){if(sh(n))continue;const s=SS().insertSheet(n);s.appendRow(HEAD[n]);}
  sh('CauHinh').getRange('A:B').setNumberFormat('@');
  if(!rows('CauHinh').length)[['maLop','12B1,12B2,12B3,12B4,12B5'],['chuongMo','2'],['giuaKi','2'],['cuoiKi','1,2']].forEach(r=>{sh('CauHinh').appendRow(r)});}
@@ -45,12 +45,13 @@ function api(d){const c=cfg();
   const done={};mine().filter(x=>x.r[10]==='xong').forEach(x=>JSON.parse(x.r[13]).forEach(k=>done[k.m]=k.t));
   const rank=q=>d.loai==='yeu'?(done[q.ma]===undefined?1:done[q.ma]<1?0:2):(done[q.ma]===undefined?0:1);
   pool=mix(pool).sort((a,b)=>rank(a)-rank(b));const thi=d.loai==='thi';
-  const pick=thi?deThi(pool,c):mix([['NB',4],['TH',3],['VD',3]].flatMap(([k,n])=>pool.filter(q=>q.muc===k).slice(0,n)));
+  const on=d.loai==='bai'||d.loai==='chuong';THIEU=false;
+  const pick=thi||on?deThi(pool,c,on):mix([['NB',4],['TH',3],['VD',3]].flatMap(([k,n])=>pool.filter(q=>q.muc===k).slice(0,n)));
   if(!pick.length)throw new Error('Đang cập nhật');
   const list=pick.map(q=>({m:q.ma,p:/(phương án|đáp án|câu|ý)\s+[A-Da-d]\b/.test(q.loiGiai)?q.pa.map((_,i)=>i):mix(q.pa.map((_,i)=>i))}));
-  const now=Date.now(),r=[Utilities.getUuid(),me,'','',d.loai,now,now+(thi?Number(c.thoiGian||50):30)*6e4,'','','','dang',JSON.stringify(list),'{}',''];
+  const now=Date.now(),r=[Utilities.getUuid(),me,'','',d.loai,now,now+(thi?Number(c.thoiGian||50):on?Number(c.thoiGianOn||50):30)*6e4,'','','','dang',JSON.stringify(list),'{}',''];
   const hs=rows('HocSinh').find(h=>h[0]==me);r[2]=hs[1];r[3]=hs[2];log.appendRow(r);
-  const res=de(r,B);res.thieu=!thi&&pick.length<10;return res;}
+  const res=de(r,B);res.thieu=on?THIEU:!thi&&pick.length<10;return res;}
  const x=mine().find(x=>x.r[0]===d.id);if(!x)throw new Error('Không có lượt làm này');
  if(d.a==='luu'){if(x.r[10]==='dang'&&Date.now()<=x.r[6]+18e4)log.getRange(x.n,13).setValue(JSON.stringify(d.tl));return{ok:1};}
  if(d.a==='nop'&&x.r[10]==='dang')cham(x,Date.now()<=x.r[6]+18e4?d.tl:JSON.parse(x.r[12]||'{}'),B);
@@ -58,7 +59,7 @@ function api(d){const c=cfg();
  const tl=JSON.parse(x.r[12]),kq=JSON.parse(x.r[13]);
  return{diem:x.r[9],cau:JSON.parse(x.r[11]).map((o,i)=>({...B[o.m],p:o.p,chon:tl[o.m],t:kq[i].t}))};}
 function de(r,B){return{id:r[0],con:r[6]-Date.now(),tl:JSON.parse(r[12]||'{}'),cau:JSON.parse(r[11]).map(o=>{const q=B[o.m];return{m:o.m,dang:q.dang,muc:q.muc,noiDung:q.noiDung,pa:o.p.map(i=>({k:i,h:q.pa[i]}))};})};}
-function cham(x,tl,B){const thi=x.r[4]==='thi',list=JSON.parse(x.r[11]);let diem=0;
+function cham(x,tl,B){const thi=['thi','bai','chuong'].includes(x.r[4]),list=JSON.parse(x.r[11]);let diem=0;
  const kq=list.map(o=>{const q=B[o.m],a=tl[o.m];let t=0,p=0;
   if(q.dang==='TN'){t=a!==undefined&&String(a)===q.dapAn?1:0;p=thi?.25*t:t;}
   else if(q.dang==='DS'){let n=0;q.pa.forEach((_,i)=>{if(a&&a[i]!=null&&a[i]===q.dapAn.includes(String(i)))n++;});p=[0,.1,.25,.5,1][n];t=n===4?1:0;}
@@ -73,23 +74,27 @@ function datMaLop(){const s=sh('CauHinh'),i=rows('CauHinh').findIndex(r=>r[0]===
 function doGet(){return ContentService.createTextOutput('Máy chủ đang chạy. Hãy mở trang web trên GitHub Pages.');}
 
 // Ma trận đề: mỗi phần ghi số câu NB,TH,VD; ba phần ngăn bằng dấu ;
-const MD='12,4,2;0,2,2;0,3,3', PHAN=['TN','DS','TLN'], MUC=['NB','TH','VD'];
-function maTran(t){const m=String(t||'').split(';').map(nums);return m.length===3&&m.every(h=>h.length===3)?m:MD.split(';').map(nums);}
-function deThi(pool,c){const m=maTran(c.maTran);
+let THIEU=false;
+const MD_ON='11,4,3;0,2,2;0,3,3', MD='12,4,2;0,2,2;0,3,3', PHAN=['TN','DS','TLN'], MUC=['NB','TH','VD'];
+function maTran(t,md){const m=String(t||'').split(';').map(nums);return m.length===3&&m.every(h=>h.length===3)?m:(md||MD).split(';').map(nums);}
+// on=true: đề ôn, thiếu mức nào thì bù câu cùng dạng ở mức khác
+function deThi(pool,c,on){const m=on?maTran(c.maTranOn,MD_ON):maTran(c.maTran);
  if(m.flat().some(n=>!(n>=0&&n%1===0))||!m.flat().some(n=>n))throw new Error('Số câu phải là số nguyên từ 0 và đề phải có ít nhất 1 câu');
- return PHAN.flatMap((d,i)=>MUC.flatMap((muc,j)=>{const q=pool.filter(q=>q.dang===d&&q.muc===muc).slice(0,m[i][j]);
-  if(q.length<m[i][j])throw new Error('Thiếu câu '+['trắc nghiệm','đúng-sai','trả lời ngắn'][i]+' mức '+muc+': cần '+m[i][j]+', chỉ có '+q.length);return q;}));}
+ return PHAN.flatMap((d,i)=>{const cung=pool.filter(q=>q.dang===d);let chon=MUC.flatMap((muc,j)=>{const q=cung.filter(q=>q.muc===muc).slice(0,m[i][j]);
+  if(q.length<m[i][j]){THIEU=true;if(!on)throw new Error('Thiếu câu '+['trắc nghiệm','đúng-sai','trả lời ngắn'][i]+' mức '+muc+': cần '+m[i][j]+', chỉ có '+q.length);}return q;});
+  const can=m[i][0]+m[i][1]+m[i][2];return chon.concat(cung.filter(q=>!chon.includes(q)).slice(0,can-chon.length));});}
 function datMaTran(){const s=sh('CauHinh');s.getRange('A:B').setNumberFormat('@');
- [['maTran',MD],['thoiGian','50']].forEach(([k,v])=>{if(!rows('CauHinh').some(r=>r[0]===k))s.appendRow([k,v]);});}
-function moCaiDat(){datMaTran();const c=cfg(),m=maTran(c.maTran);
+ [['maTran',MD],['thoiGian','50'],['maTranOn',MD_ON],['thoiGianOn','50']].forEach(([k,v])=>{if(!rows('CauHinh').some(r=>r[0]===k))s.appendRow([k,v]);});}
+function moCaiDatOn(){moCaiDat(true);}
+function moCaiDat(on){on=on===true;datMaTran();const c=cfg(),m=on?maTran(c.maTranOn,MD_ON):maTran(c.maTran);
  const hang=['Trắc nghiệm','Đúng-sai','Trả lời ngắn'].map((t,i)=>'<tr><td>'+t+'</td>'+m[i].map((v,j)=>'<td><input type="number" min="0" id="o'+i+j+'" value="'+v+'" oninput="tinh()" style="width:60px"></td>').join('')+'<td id="t'+i+'"></td></tr>').join('');
  const html='<div style="font-family:sans-serif"><table><tr><th></th><th>Nhận biết</th><th>Thông hiểu</th><th>Vận dụng</th><th>Tổng</th></tr>'+hang+'</table>'+
-  '<p>Thời gian (phút): <input type="number" min="1" max="180" id="tg" value="'+(c.thoiGian||50)+'" style="width:70px"></p><p>Đề tốt nghiệp chuẩn: 18, 4, 6 câu. Điểm luôn quy về thang 10.</p><button onclick="luu()">Lưu</button> <b id="kq"></b></div>'+
+  '<p>Thời gian (phút): <input type="number" min="1" max="180" id="tg" value="'+((on?c.thoiGianOn:c.thoiGian)||50)+'" style="width:70px"></p><p>Đề tốt nghiệp chuẩn: 18, 4, 6 câu. Điểm luôn quy về thang 10.</p><button onclick="luu()">Lưu</button> <b id="kq"></b></div>'+
   '<script>function v(i){return document.getElementById(i).value}function bao(t){document.getElementById("kq").textContent=t}'+
   'function tinh(){[0,1,2].forEach(function(i){document.getElementById("t"+i).textContent=Number(v("o"+i+0))+Number(v("o"+i+1))+Number(v("o"+i+2))})}tinh();'+
   'function luu(){bao("Đang lưu...");google.script.run.withSuccessHandler(function(){bao("Đã lưu")}).withFailureHandler(function(e){bao(e.message)})'+
-  '.luuCaiDat([0,1,2].map(function(i){return [v("o"+i+0),v("o"+i+1),v("o"+i+2)].join(",")}).join(";"),v("tg"))}</script>';
- SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(520).setHeight(340),'Cài đặt đề thi thử');}
-function luuCaiDat(mt,phut){const mo=nums(cfg().chuongMo);deThi(Object.values(bank()).filter(q=>mo.includes(q.chuong)),{maTran:mt});
+  '.luuCaiDat([0,1,2].map(function(i){return [v("o"+i+0),v("o"+i+1),v("o"+i+2)].join(",")}).join(";"),v("tg"),'+on+')}</script>';
+ SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(520).setHeight(340),on?'Cài đặt đề ôn theo bài, chương':'Cài đặt đề thi thử');}
+function luuCaiDat(mt,phut,on){const kM=on?'maTranOn':'maTran',kT=on?'thoiGianOn':'thoiGian';const mo=nums(cfg().chuongMo);deThi(Object.values(bank()).filter(q=>mo.includes(q.chuong)),{maTran:mt});
  if(!(Number(phut)>=1&&Number(phut)<=180))throw new Error('Thời gian từ 1 đến 180 phút');
- datMaTran();const s=sh('CauHinh');[['maTran',mt],['thoiGian',String(phut)]].forEach(([k,v])=>s.getRange(rows('CauHinh').findIndex(r=>r[0]===k)+2,2).setValue(v));}
+ datMaTran();const s=sh('CauHinh');[[kM,mt],[kT,String(phut)]].forEach(([k,v])=>s.getRange(rows('CauHinh').findIndex(r=>r[0]===k)+2,2).setValue(v));}
