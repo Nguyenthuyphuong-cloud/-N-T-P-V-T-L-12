@@ -3,16 +3,16 @@ const HEAD={CauHoi:['ma','chuong','bai','muc','dang','json'],HocSinh:['maHS','lo
 LuotLam:['id','maHS','lop','hoTen','loai','batDau','hanNop','nopLuc','soPhut','diem','trangThai','de','traLoi','ketQua'],CauHinh:['khoa','giaTri']};
 function onOpen(){SpreadsheetApp.getUi().createMenu('Ôn tập').addItem('1. Tạo bảng','taoBang').addItem('2. Nạp câu hỏi','napCauHoi').addItem('3. Tạo PIN','taoPIN').addToUi();}
 function taoBang(){for(const n in HEAD){if(sh(n))continue;const s=SS().insertSheet(n);s.appendRow(HEAD[n]);}
- if(!rows('CauHinh').length)[['maLop',Utilities.getUuid().slice(0,6)],['chuongMo','2'],['giuaKi','2'],['cuoiKi','1,2']].forEach(r=>{sh('CauHinh').appendRow(r)});
- sh('CauHinh').getRange('B:B').setNumberFormat('@');}
+ sh('CauHinh').getRange('A:B').setNumberFormat('@');
+ if(!rows('CauHinh').length)[['maLop','12B1,12B2,12B3,12B4,12B5'],['chuongMo','2'],['giuaKi','2'],['cuoiKi','1,2']].forEach(r=>{sh('CauHinh').appendRow(r)});}
 function napCauHoi(){const f=DriveApp.getFilesByName('cauhoi.json');if(!f.hasNext())throw new Error('Chưa thấy cauhoi.json trong Drive');
  const a=JSON.parse(f.next().getBlob().getDataAsString('UTF-8')).map(q=>[q.ma,q.chuong,q.bai,q.muc,q.dang,JSON.stringify(q)]);
- const s=sh('CauHoi');if(s.getLastRow()>1)s.getRange(2,1,s.getLastRow()-1,6).clearContent();s.getRange(2,1,a.length,6).setValues(a);}
+ const s=sh('CauHoi');if(s.getLastRow()>1)s.getRange(2,1,s.getLastRow()-1,6).clearContent();if(s.getMaxRows()<a.length+1)s.insertRowsAfter(s.getMaxRows(),a.length+1-s.getMaxRows());s.getRange(2,1,a.length,6).setNumberFormat('@').setValues(a);}
 function hash(t){return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,t,Utilities.Charset.UTF_8));}
 // Nhập cột lop, hoTen vào HocSinh rồi chạy. PIN hiện ở bảng PIN_phat (phát xong thì xóa)
 function taoPIN(){const s=sh('HocSinh'),p=sh('PIN_phat')||SS().insertSheet('PIN_phat');
  rows('HocSinh').forEach((r,i)=>{if(r[4]||!r[2])return;const pin=String(Math.floor(100000+Math.random()*900000)),salt=Utilities.getUuid();
- s.getRange(i+2,1,1,7).setValues([[r[0]||Utilities.getUuid().slice(0,8),r[1],r[2],salt,hash(salt+pin),0,0]]);p.appendRow([r[1],r[2],pin]);});}
+ s.getRange(i+2,1,1,7).setValues([[r[0]||'HS'+Utilities.getUuid().slice(0,8),r[1],r[2],salt,hash(salt+pin),0,0]]);p.appendRow([r[1],r[2],pin]);});}
 const cfg=()=>Object.fromEntries(rows('CauHinh').map(r=>[r[0],String(r[1])]));
 const nums=s=>String(s).split(',').map(Number);
 const bank=()=>Object.fromEntries(rows('CauHoi').map(r=>{const q=JSON.parse(r[5]);q.bai=Number(r[2]);q.muc=r[3];return[r[0],q];}));
@@ -21,7 +21,9 @@ function doPost(e){const lock=LockService.getScriptLock();try{const d=JSON.parse
  catch(x){return out({loi:x.message});}finally{lock.releaseLock();}}
 const out=o=>ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 function api(d){const c=cfg();
- if(d.a==='ds'){if(d.maLop!==c.maLop)throw new Error('Sai mã lớp');return{ds:rows('HocSinh').filter(r=>r[4]).map(r=>({id:r[0],lop:r[1],ten:r[2]}))};}
+ if(d.a==='ds'){const m=String(d.maLop).trim().toUpperCase(),chuan=v=>String(v).trim().toUpperCase();
+  if(!c.maLop.split(',').map(chuan).includes(m))throw new Error('Sai mã lớp');
+  return{ds:rows('HocSinh').filter(r=>r[4]&&chuan(r[1])===m).map(r=>({id:r[0],lop:r[1],ten:r[2]}))};}
  const cache=CacheService.getScriptCache();
  if(d.a==='vao'){const i=rows('HocSinh').findIndex(r=>r[0]==d.id);if(i<0)throw new Error('Không tìm thấy học sinh');const r=rows('HocSinh')[i],cell=sh('HocSinh').getRange(i+2,6,1,2);
   if(r[6]>Date.now())throw new Error('Đang bị khóa, thử lại sau 15 phút');
@@ -61,6 +63,7 @@ function cham(x,tl,B){const thi=x.r[4]==='thi',list=JSON.parse(x.r[11]);let diem
  diem=Math.round((thi?diem:diem/list.length*10)*100)/100;const now=Math.min(Date.now(),x.r[6]);
  sh('LuotLam').getRange(x.n,8,1,7).setValues([[now,Math.round((now-x.r[5])/6e3)/10,diem,'xong',x.r[11],JSON.stringify(tl),JSON.stringify(kq)]]);
  x.r[9]=diem;x.r[10]='xong';x.r[12]=JSON.stringify(tl);x.r[13]=JSON.stringify(kq);}
-function doGet() {
-  return ContentService.createTextOutput('Máy chủ đang chạy. Hãy mở trang web trên GitHub Pages.');
-}
+
+function datMaLop(){const s=sh('CauHinh'),i=rows('CauHinh').findIndex(r=>r[0]==='maLop');
+ s.getRange(i+2,2).setNumberFormat('@').setValue('12B1,12B2,12B3,12B4,12B5');}
+function doGet(){return ContentService.createTextOutput('Máy chủ đang chạy. Hãy mở trang web trên GitHub Pages.');}
