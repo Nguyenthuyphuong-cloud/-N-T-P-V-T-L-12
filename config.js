@@ -1,1 +1,1 @@
-const API = 'https://script.google.com/macros/s/AKfycbzEal5cPHip0IYsRsny1leWQNXXp31DvbOrYZL0spZhbs3m4_C4SG8AKpzOM3_6C5cn/exec';
+const API = 'https://script.google.com/macros/library/d/1e5iH6Ab9p6B0GfFjgw1-o4RkpktbrOHHUklKNGHO7p29yIrE8hATs8Bp/1';
