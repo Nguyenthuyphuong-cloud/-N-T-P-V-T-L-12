@@ -61,3 +61,6 @@ function cham(x,tl,B){const thi=x.r[4]==='thi',list=JSON.parse(x.r[11]);let diem
  diem=Math.round((thi?diem:diem/list.length*10)*100)/100;const now=Math.min(Date.now(),x.r[6]);
  sh('LuotLam').getRange(x.n,8,1,7).setValues([[now,Math.round((now-x.r[5])/6e3)/10,diem,'xong',x.r[11],JSON.stringify(tl),JSON.stringify(kq)]]);
  x.r[9]=diem;x.r[10]='xong';x.r[12]=JSON.stringify(tl);x.r[13]=JSON.stringify(kq);}
+function doGet() {
+  return ContentService.createTextOutput('Máy chủ đang chạy. Hãy mở trang web trên GitHub Pages.');
+}
