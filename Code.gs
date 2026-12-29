@@ -41,7 +41,7 @@ function api(d){const c=cfg();
   const done={};mine().filter(x=>x.r[10]==='xong').forEach(x=>JSON.parse(x.r[13]).forEach(k=>done[k.m]=k.t));
   const rank=q=>d.loai==='yeu'?(done[q.ma]===undefined?1:done[q.ma]<1?0:2):(done[q.ma]===undefined?0:1);
   pool=mix(pool).sort((a,b)=>rank(a)-rank(b));const thi=d.loai==='thi';
-  const pick=thi?[['TN',18],['DS',4],['TLN',6]].flatMap(([k,n])=>pool.filter(q=>q.dang===k).slice(0,n)):mix([['NB',4],['TH',3],['VD',3]].flatMap(([k,n])=>pool.filter(q=>q.muc===k).slice(0,n)));
+  const pick=thi?deThi(pool,c):mix([['NB',4],['TH',3],['VD',3]].flatMap(([k,n])=>pool.filter(q=>q.muc===k).slice(0,n)));
   if(!pick.length)throw new Error('Đang cập nhật');
   const list=pick.map(q=>({m:q.ma,p:/(phương án|đáp án|câu|ý)\s+[A-Da-d]\b/.test(q.loiGiai)?q.pa.map((_,i)=>i):mix(q.pa.map((_,i)=>i))}));
   const now=Date.now(),r=[Utilities.getUuid(),me,'','',d.loai,now,now+(thi?50:30)*6e4,'','','','dang',JSON.stringify(list),'{}',''];
@@ -67,3 +67,12 @@ function cham(x,tl,B){const thi=x.r[4]==='thi',list=JSON.parse(x.r[11]);let diem
 function datMaLop(){const s=sh('CauHinh'),i=rows('CauHinh').findIndex(r=>r[0]==='maLop');
  s.getRange(i+2,2).setNumberFormat('@').setValue('12B1,12B2,12B3,12B4,12B5');}
 function doGet(){return ContentService.createTextOutput('Máy chủ đang chạy. Hãy mở trang web trên GitHub Pages.');}
+
+// Ma trận đề thi: mỗi ô ghi số câu NB,TH,VD
+const MT=[['TN','deTN',18,'12,4,2'],['DS','deDS',4,'0,2,2'],['TLN','deTLN',6,'0,3,3']];
+function deThi(pool,c){return MT.flatMap(([dang,khoa,tong,md])=>{const n=nums(c[khoa]||md);
+ if(n.length!==3||n[0]+n[1]+n[2]!==tong)throw new Error('CauHinh '+khoa+': ba số NB,TH,VD phải cộng lại bằng '+tong);
+ return['NB','TH','VD'].flatMap((muc,i)=>{const q=pool.filter(q=>q.dang===dang&&q.muc===muc).slice(0,n[i]);
+  if(q.length<n[i])throw new Error('Thiếu câu '+dang+' mức '+muc+': cần '+n[i]+', chỉ có '+q.length);return q;});});}
+function datMaTran(){const s=sh('CauHinh');s.getRange('A:B').setNumberFormat('@');
+ MT.forEach(([d,khoa,t,md])=>{if(!rows('CauHinh').some(r=>r[0]===khoa))s.appendRow([khoa,md]);});}
