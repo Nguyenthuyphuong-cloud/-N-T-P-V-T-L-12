@@ -10,7 +10,8 @@ button{cursor:pointer}label{display:block;padding:4px}label p,.i p{display:inlin
 const $=s=>document.querySelector(s),V=$('#v');let token,ten,ds,bai,tl,timer,dirty;
 const CH=['Vật lí nhiệt','Khí lí tưởng','Từ trường','Vật lí hạt nhân'],BAI={8:'Mô hình động học phân tử',9:'Định luật Boyle',10:'Định luật Charles',11:'Phương trình trạng thái',12:'Áp suất và động năng phân tử',13:'Bài tập tổng hợp'};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';');
-async function api(d){const r=await(await fetch(API,{method:'POST',body:JSON.stringify({token,...d})})).json();if(r.loi)throw Error(r.loi);return r;}
+async function api(d){for(let i=0;;i++){try{const r=await(await fetch(API,{method:'POST',body:JSON.stringify({token,...d})})).json();if(r.loi){const e=Error(r.loi);e.may=1;throw e;}return r;}
+ catch(e){if((e.may&&!/simultaneous|too many|quá nhiều|đồng thời/i.test(e.message))||i>=5)throw e;await new Promise(f=>setTimeout(f,1000*(i+1)+Math.random()*2000));}}}
 const run=f=>f().catch(e=>alert(e.message));
 function show(h){V.innerHTML=h;window.MathJax.typesetPromise?.([V]);scrollTo(0,0);}
 function login(){show('<div class=c><h2>Ôn tập Vật lí 12</h2><input id=ml placeholder="Mã lớp"><button onclick="run(lay)">Tiếp</button><div id=b></div></div>');}
@@ -21,13 +22,13 @@ async function vao(){const r=await api({a:'vao',id:$('#hs').value,pin:$('#pin').
 async function home(){const r=await api({a:'home'});clearInterval(timer);$('#tg').textContent='';
  const b=(t,o)=>`<button onclick='run(()=>moi(${JSON.stringify(o)}))'>${t}</button>`;
  show(`<h2>Chào ${esc(ten)}</h2>${r.ls.some(x=>x.tt==='dang')?`<div class=c>Em có bài đang làm dở. ${b('Làm tiếp',{loai:'bai'})}</div>`:''}
- <div class=c>${b('Ôn giữa kì',{loai:'gk'})}${b('Ôn cuối kì',{loai:'ck'})}${b('Ôn câu đã sai',{loai:'yeu'})}${b('Thi thử 50 phút',{loai:'thi'})}</div>
+ <div class=c>${b('Ôn giữa kì',{loai:'gk'})}${b('Ôn cuối kì',{loai:'ck'})}${b('Ôn câu đã sai',{loai:'yeu'})}${b('Thi thử '+r.phut+' phút',{loai:'thi'})}</div>
  ${CH.map((c,i)=>`<div class=c><b>Chương ${i+1}. ${c}</b><br>${r.mo.includes(i+1)?b('Ôn cả chương',{loai:'chuong',chuong:i+1})+(i===1?Object.entries(BAI).map(([k,n])=>{const s=r.st['2-'+k];return`<div>${b('Bài '+k+'. '+n,{loai:'bai',chuong:2,bai:+k})} ${s?Math.round(s[0]/s[1]*100)+'% đúng'+(s[0]/s[1]<.6?' ⚠️ cần ôn':''):''}</div>`}).join('')+'<p>Lí thuyết, công thức, ví dụ, sơ đồ tư duy: Đang cập nhật</p>':''):'Đang cập nhật'}</div>`).join('')}
  <div class=c><b>Kết quả</b>${r.ls.filter(x=>x.tt==='xong').map(x=>`<div>${new Date(x.ngay).toLocaleString('vi')}: ${x.diem} điểm <button onclick="run(()=>xem('${x.id}'))">Xem lại</button></div>`).join('')}</div>`);}
 async function moi(o){const r=await api({a:'moi',...o});bai=r;tl=r.tl;dirty=0;const end=Date.now()+r.con;
  show((r.thieu?'<p>Ngân hàng chưa đủ câu cho cấu trúc đề này.</p>':'')+r.cau.map((q,i)=>`<div class=c><b>Câu ${i+1} [${q.muc}]</b>${q.noiDung}${q.dang==='TN'?q.pa.map((p,j)=>`<label class=i><input type=radio name=${q.m} ${tl[q.m]===p.k?'checked':''} onchange="set('${q.m}',${p.k})"> ${'ABCD'[j]}. ${p.h}</label>`).join(''):q.dang==='DS'?q.pa.map((p,j)=>`<div class=i>${'abcd'[j]}) ${p.h} ${[true,false].map(v=>`<label style="display:inline"><input type=radio name=${q.m}_${p.k} ${tl[q.m]?.[p.k]===v?'checked':''} onchange="ds4('${q.m}',${p.k},${v})">${v?'Đúng':'Sai'}</label>`).join('')}</div>`).join(''):`<input value="${esc(tl[q.m]||'')}" placeholder="Đáp số" oninput="set('${q.m}',this.value)">`}</div>`).join('')+'<button onclick="if(confirm(\'Nộp bài?\'))run(nop)">Nộp bài</button>');
  clearInterval(timer);let n=0;timer=setInterval(()=>{const s=Math.max(0,Math.round((end-Date.now())/1000));$('#tg').textContent=`Còn ${s/60|0}:${String(s%60).padStart(2,'0')}`;
-  if(!s){clearInterval(timer);run(nop);}else if(++n%30===0&&dirty){dirty=0;api({a:'luu',id:bai.id,tl}).catch(()=>dirty=1);}},1000);}
+  if(!s){clearInterval(timer);run(nop);}else if(++n%60===0&&dirty){dirty=0;api({a:'luu',id:bai.id,tl}).catch(()=>dirty=1);}},1000);}
 function set(m,v){tl[m]=v;dirty=1;}function ds4(m,k,v){tl[m]=tl[m]||[null,null,null,null];set(m,(tl[m][k]=v,tl[m]));}
 async function nop(){clearInterval(timer);try{await api({a:'nop',id:bai.id,tl});}catch(e){alert('Chưa nộp được, hãy bấm Nộp bài lại. '+e.message);return;}await xem(bai.id);}
 async function xem(id){const r=await api({a:'nop',id});$('#tg').textContent='';
