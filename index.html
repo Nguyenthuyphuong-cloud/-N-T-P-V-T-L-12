@@ -1,0 +1,36 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ôn tập Vật lí 12</title>
+<style>:root{--bg:#f4f6f8;--card:#fff;--fg:#17212b;--ac:#0b6e99}.dark{--bg:#10151a;--card:#1b232b;--fg:#e8edf2;--ac:#5cc4ee}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}main{max-width:760px;margin:auto;padding:12px}
+.c{background:var(--card);border-radius:12px;padding:14px;margin:12px 0;overflow-x:auto}img{max-width:100%;background:#fff}
+button,select,input{font:inherit;padding:8px 12px;margin:4px;border-radius:8px;border:1px solid var(--ac);background:var(--card);color:var(--fg)}
+button{cursor:pointer}label{display:block;padding:4px}label p,.i p{display:inline}#tg{position:sticky;top:0;background:var(--ac);color:var(--card);text-align:center}.ok{border-left:5px solid #2e9e55}.no{border-left:5px solid #d64545}</style>
+<main><button onclick="document.body.classList.toggle('dark')">Sáng/Tối</button><div id="tg"></div><div id="v"></div></main>
+<script>window.MathJax={startup:{typeset:false}}</script><script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-chtml.min.js"></script><script src="config.js"></script>
+<script>
+const $=s=>document.querySelector(s),V=$('#v');let token,ten,ds,bai,tl,timer,dirty;
+const CH=['Vật lí nhiệt','Khí lí tưởng','Từ trường','Vật lí hạt nhân'],BAI={8:'Mô hình động học phân tử',9:'Định luật Boyle',10:'Định luật Charles',11:'Phương trình trạng thái',12:'Áp suất và động năng phân tử',13:'Bài tập tổng hợp'};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';');
+async function api(d){const r=await(await fetch(API,{method:'POST',body:JSON.stringify({token,...d})})).json();if(r.loi)throw Error(r.loi);return r;}
+const run=f=>f().catch(e=>alert(e.message));
+function show(h){V.innerHTML=h;window.MathJax.typesetPromise?.([V]);scrollTo(0,0);}
+function login(){show('<div class=c><h2>Ôn tập Vật lí 12</h2><input id=ml placeholder="Mã lớp"><button onclick="run(lay)">Tiếp</button><div id=b></div></div>');}
+async function lay(){ds=(await api({a:'ds',maLop:$('#ml').value.trim()})).ds;const L=[...new Set(ds.map(h=>h.lop))];
+ $('#b').innerHTML=`<select id=lp onchange=names()>${L.map(l=>`<option>${esc(l)}</option>`).join('')}</select><select id=hs></select><input id=pin type=password inputmode=numeric placeholder="Mã PIN"><button onclick="run(vao)">Đăng nhập</button>`;names();}
+function names(){$('#hs').innerHTML=ds.filter(h=>String(h.lop)===$('#lp').value).map(h=>`<option value="${esc(h.id)}">${esc(h.ten)}</option>`).join('');}
+async function vao(){const r=await api({a:'vao',id:$('#hs').value,pin:$('#pin').value});token=r.token;ten=r.ten;await home();}
+async function home(){const r=await api({a:'home'});clearInterval(timer);$('#tg').textContent='';
+ const b=(t,o)=>`<button onclick='run(()=>moi(${JSON.stringify(o)}))'>${t}</button>`;
+ show(`<h2>Chào ${esc(ten)}</h2>${r.ls.some(x=>x.tt==='dang')?`<div class=c>Em có bài đang làm dở. ${b('Làm tiếp',{loai:'bai'})}</div>`:''}
+ <div class=c>${b('Ôn giữa kì',{loai:'gk'})}${b('Ôn cuối kì',{loai:'ck'})}${b('Ôn câu đã sai',{loai:'yeu'})}${b('Thi thử 50 phút',{loai:'thi'})}</div>
+ ${CH.map((c,i)=>`<div class=c><b>Chương ${i+1}. ${c}</b><br>${r.mo.includes(i+1)?b('Ôn cả chương',{loai:'chuong',chuong:i+1})+(i===1?Object.entries(BAI).map(([k,n])=>{const s=r.st['2-'+k];return`<div>${b('Bài '+k+'. '+n,{loai:'bai',chuong:2,bai:+k})} ${s?Math.round(s[0]/s[1]*100)+'% đúng'+(s[0]/s[1]<.6?' ⚠️ cần ôn':''):''}</div>`}).join('')+'<p>Lí thuyết, công thức, ví dụ, sơ đồ tư duy: Đang cập nhật</p>':''):'Đang cập nhật'}</div>`).join('')}
+ <div class=c><b>Kết quả</b>${r.ls.filter(x=>x.tt==='xong').map(x=>`<div>${new Date(x.ngay).toLocaleString('vi')}: ${x.diem} điểm <button onclick="run(()=>xem('${x.id}'))">Xem lại</button></div>`).join('')}</div>`);}
+async function moi(o){const r=await api({a:'moi',...o});bai=r;tl=r.tl;dirty=0;const end=Date.now()+r.con;
+ show((r.thieu?'<p>Ngân hàng chưa đủ câu cho cấu trúc đề này.</p>':'')+r.cau.map((q,i)=>`<div class=c><b>Câu ${i+1} [${q.muc}]</b>${q.noiDung}${q.dang==='TN'?q.pa.map((p,j)=>`<label class=i><input type=radio name=${q.m} ${tl[q.m]===p.k?'checked':''} onchange="set('${q.m}',${p.k})"> ${'ABCD'[j]}. ${p.h}</label>`).join(''):q.dang==='DS'?q.pa.map((p,j)=>`<div class=i>${'abcd'[j]}) ${p.h} ${[true,false].map(v=>`<label style="display:inline"><input type=radio name=${q.m}_${p.k} ${tl[q.m]?.[p.k]===v?'checked':''} onchange="ds4('${q.m}',${p.k},${v})">${v?'Đúng':'Sai'}</label>`).join('')}</div>`).join(''):`<input value="${esc(tl[q.m]||'')}" placeholder="Đáp số" oninput="set('${q.m}',this.value)">`}</div>`).join('')+'<button onclick="if(confirm(\'Nộp bài?\'))run(nop)">Nộp bài</button>');
+ clearInterval(timer);let n=0;timer=setInterval(()=>{const s=Math.max(0,Math.round((end-Date.now())/1000));$('#tg').textContent=`Còn ${s/60|0}:${String(s%60).padStart(2,'0')}`;
+  if(!s){clearInterval(timer);run(nop);}else if(++n%30===0&&dirty){dirty=0;api({a:'luu',id:bai.id,tl}).catch(()=>dirty=1);}},1000);}
+function set(m,v){tl[m]=v;dirty=1;}function ds4(m,k,v){tl[m]=tl[m]||[null,null,null,null];set(m,(tl[m][k]=v,tl[m]));}
+async function nop(){clearInterval(timer);try{await api({a:'nop',id:bai.id,tl});}catch(e){alert('Chưa nộp được, hãy bấm Nộp bài lại. '+e.message);return;}await xem(bai.id);}
+async function xem(id){const r=await api({a:'nop',id});$('#tg').textContent='';
+ show(`<h2>Điểm: ${r.diem}</h2><button onclick="run(home)">Trang chủ</button><button onclick="document.querySelectorAll('.ok').forEach(e=>e.hidden=!e.hidden)">Chỉ xem câu sai</button>`+r.cau.map((q,i)=>`<div class="c ${q.t?'ok':'no'}"><b>Câu ${i+1}</b>${q.noiDung}${q.p.map((k,j)=>{const d=q.dapAn.includes(String(k));return`<div class=i>${(q.dang==='DS'?'abcd':'ABCD')[j]}. ${q.pa[k]} ${q.dang==='DS'?`<b>→ ${d?'Đúng':'Sai'}</b> (em chọn: ${q.chon?.[k]==null?'bỏ trống':q.chon[k]?'Đúng':'Sai'})`:(d?' ✅':'')+(q.chon===k?' ← em chọn':'')}</div>`}).join('')}${q.dang==='TLN'?`<p>Em trả lời: ${esc(q.chon||'bỏ trống')}. Đáp án: <b>${esc(q.dapAn)}</b></p>`:''}<hr><b>Lời giải</b>${q.loiGiai}</div>`).join(''));}
+login();
+</script></html>
